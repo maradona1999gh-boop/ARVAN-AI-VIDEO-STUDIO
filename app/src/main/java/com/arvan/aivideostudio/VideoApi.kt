@@ -1,6 +1,7 @@
 package com.arvan.aivideostudio
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -61,7 +62,28 @@ object VideoApi {
         } else {
             body.put("mode", "text")
         }
-        request("$BASE/v1/videos", apiKey, "POST", body)
+        var lastQueueError: IllegalStateException? = null
+        // Agnes may temporarily reject new jobs when its video queue is full.
+        // Retry only this explicit 503 condition to avoid duplicate jobs on other failures.
+        val retryDelaysMs = listOf(30_000L, 60_000L)
+        for (attempt in 0..retryDelaysMs.size) {
+            try {
+                return@withContext request("$BASE/v1/videos", apiKey, "POST", body)
+            } catch (e: IllegalStateException) {
+                val message = e.message.orEmpty().lowercase()
+                val queueFull = message.contains("503") &&
+                    (message.contains("queue is full") || message.contains("queue full"))
+                if (!queueFull) throw e
+                lastQueueError = e
+                if (attempt < retryDelaysMs.size) {
+                    delay(retryDelaysMs[attempt])
+                }
+            }
+        }
+        throw IllegalStateException(
+            "صف تولید ویدیوی Agnes AI هنوز پر است. برنامه ۳ بار تلاش کرد؛ چند دقیقه بعد دوباره امتحان کن.",
+            lastQueueError
+        )
     }
 
     suspend fun status(apiKey: String, videoId: String): JSONObject = withContext(Dispatchers.IO) {
