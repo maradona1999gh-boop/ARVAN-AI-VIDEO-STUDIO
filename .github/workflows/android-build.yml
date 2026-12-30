@@ -5,6 +5,9 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+concurrency:
+  group: arvan-ci-\${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   backend-test:
     runs-on: ubuntu-latest
