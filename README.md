@@ -2,61 +2,41 @@
 
 An Android-first cinematic AI video creation studio.
 
-## Current milestone — 0.2.0
+## Current milestone — 0.3.0
 - Kotlin + Jetpack Compose Android application
-- Text-to-video and image-to-video screens connected to the backend API
-- LTX-2.5 Fast/Pro provider adapter with asynchronous job polling
-- Estimated generation cost returned to the Android client
-- FastAPI backend health and capability endpoints
-- Render deployment blueprint
+- Direct Agnes AI video API integration (no Render backend required)
+- Text-to-video using `agnes-video-2.5-flash`
+- Image-to-video using a supplied HTTPS image URL as the first frame
+- Vertical 9:16, 720P output; 4–12 second duration
+- Asynchronous generation and result polling
+- API key stored locally using Android Keystore AES-GCM encryption
 - GitHub Actions checks for backend tests and Android APK build
 
-> Real generation requires deploying the backend and adding a valid LTX API key. The app does not contain provider credentials. Storyboard and project-library screens are currently placeholders, not completed production features.
+## Free-use notes
+Agnes documents free/default API access with request-per-minute limits and states that its core multimodal models are available to free users. The `agnes-video-2.5-flash` model has also been listed with a temporary $0/second promotion. Availability, quotas, promotional pricing, and access rules can change. Check the Agnes dashboard before each production use. The app does not promise unlimited generation.
 
-## Provider and cost
-The default model is `ltx-2-5-fast`. Current official LTX API rates list:
-- 720p: $0.09 per generated second (Fast), $0.12 (Pro)
-- 1080p: $0.13 per generated second (Fast), $0.17 (Pro)
+Official references:
+- [Agnes API FAQ](https://wiki.agnes-ai.com/en/docs/faqs)
+- [Agnes model catalog](https://github.com/AgnesAI-Labs/skills/blob/main/agnes-ai-models/references/model_catalog.md)
+- [Agnes API platform](https://platform.agnes-ai.com/)
 
-The app currently requests an 8-second, vertical 720p Fast generation. The backend returns an estimate; the provider's final billing is authoritative. Prices can change. Check [official LTX pricing](https://docs.ltx.io/pricing).
+## Configure the app
+1. Install the Android APK.
+2. Open Settings → Agnes AI API key.
+3. Paste your Agnes API key (do not include the word `Bearer`) and save.
+4. Open Text to Video or Image to Video and submit a prompt.
+5. The app submits a job to `POST https://apihub.agnes-ai.com/v1/videos`, then polls the returned `video_id` at the Agnes result endpoint.
 
-## Deploy backend on Render
-1. Open [Render](https://render.com/) and sign in.
-2. Choose **New → Blueprint** and connect this repository.
-3. Render reads the root `render.yaml` and creates the backend web service.
-4. In the service environment settings, add `LTXV_API_KEY` using an API key from the [LTX Developer Console](https://console.ltx.io/).
-5. Wait for deployment. Confirm `https://YOUR-SERVICE.onrender.com/api/health` returns JSON with `"status":"ok"`.
-6. Open ARVAN AI VIDEO STUDIO → Settings and paste the service base URL (without a trailing path), then save.
+The API key is encrypted on the device using Android Keystore. This direct-to-provider integration is intended for personal testing. It is not a suitable secret-management architecture for a public multi-user release because a key used by a client app can potentially be extracted from a compromised device. A public release should move provider calls behind an authenticated server-side proxy.
 
-The Render free web service may sleep when idle and cold-start on the next request. Provider generations are separately billed by LTX; the app does not include free or unlimited generation credits.
+## Current limitations
+- Image-to-video currently accepts a publicly reachable HTTPS image URL; direct gallery upload is not implemented.
+- Storyboard and Projects screens are still placeholders.
+- Video generation requires network access and is subject to Agnes availability, free-tier limits, and model-specific rules.
+- The APK produced by CI is a debug build, not a Play Store-signed release.
 
-## Generate a video
-- Text-to-video: enter a descriptive prompt and submit.
-- Image-to-video: provide a publicly reachable HTTPS image URL and describe the desired motion.
-- The app submits a job, polls its status, and opens the returned MP4 URL when ready.
-
-## Run backend locally
-```bash
-cd backend
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload
-```
-
-Health check: `GET /api/health`
-
-Tests:
-```bash
-cd backend
-pytest -q
-```
-
-## Security
-- Never put `LTXV_API_KEY` in the Android app or commit it to Git.
-- Store the key only in the backend host's environment variables.
-- Rotate the key if it is ever exposed.
-- Configure `CORS_ORIGINS` to a restricted list if browser clients are added.
+## Legacy backend
+The `backend/` directory and `render.yaml` are retained from the earlier LTX prototype and are not used by app version 0.3.0. No Render deployment or LTX API key is required for the new direct Agnes flow.
 
 ## Package
 `com.arvan.aivideostudio`
