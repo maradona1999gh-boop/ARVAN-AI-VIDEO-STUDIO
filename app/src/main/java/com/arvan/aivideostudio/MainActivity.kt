@@ -1,5 +1,7 @@
 package com.arvan.aivideostudio
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -17,9 +19,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private val Night = Color(0xFF090B16)
 private val Panel = Color(0xFF15192B)
@@ -36,24 +41,31 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun ArvanApp() {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("arvan_settings", 0) }
     var page by remember { mutableStateOf("home") }
+    var apiBaseUrl by remember { mutableStateOf(prefs.getString("api_base_url", "") ?: "") }
     BackHandler(enabled = page != "home") { page = "home" }
     MaterialTheme(colorScheme = darkColorScheme(primary = Violet, secondary = Cyan, background = Night, surface = Panel)) {
         Surface(Modifier.fillMaxSize(), color = Night) {
             when (page) {
-                "text" -> FeaturePage("تبدیل متن به ویدیو", "سناریو یا ایده خود را وارد کن.", "TEXT TO VIDEO", Icons.Default.Movie) { page = "home" }
-                "image" -> FeaturePage("تبدیل تصویر به ویدیو", "حرکت، دوربین و حس صحنه را تعریف کن.", "IMAGE TO VIDEO", Icons.Default.Image) { page = "home" }
-                "storyboard" -> FeaturePage("استوری‌بورد هوشمند", "سناریو را به سکانس‌ها و نماهای تصویری تبدیل کن.", "AI STORYBOARD", Icons.Default.AutoAwesome) { page = "home" }
-                "projects" -> FeaturePage("پروژه‌های من", "مدیریت پروژه‌ها در نسخه بعد اضافه می‌شود.", "PROJECT LIBRARY", Icons.Default.FolderOpen) { page = "home" }
-                "settings" -> FeaturePage("تنظیمات استودیو", "اتصال سرویس‌های تولید در مرحله بعد پیکربندی می‌شود.", "STUDIO SETTINGS", Icons.Default.Settings) { page = "home" }
-                else -> HomeScreen { page = it }
+                "text" -> FeaturePage("text_to_video", "تبدیل متن به ویدیو", "سناریو یا ایده خود را وارد کن.", "TEXT TO VIDEO", Icons.Default.Movie, apiBaseUrl) { page = "home" }
+                "image" -> FeaturePage("image_to_video", "تبدیل تصویر به ویدیو", "لینک مستقیم تصویر عمومی را وارد کن.", "IMAGE TO VIDEO", Icons.Default.Image, apiBaseUrl) { page = "home" }
+                "storyboard" -> FeaturePage("storyboard", "استوری‌بورد هوشمند", "سناریو را به سکانس‌ها و نماهای تصویری تبدیل کن. ابزار استوری‌بورد در مرحله بعد توسعه می‌یابد.", "AI STORYBOARD", Icons.Default.AutoAwesome, apiBaseUrl) { page = "home" }
+                "projects" -> FeaturePage("projects", "پروژه‌های من", "مدیریت و آرشیو پروژه‌ها در نسخه بعد اضافه می‌شود.", "PROJECT LIBRARY", Icons.Default.FolderOpen, apiBaseUrl) { page = "home" }
+                "settings" -> SettingsPage(apiBaseUrl, onSave = {
+                    apiBaseUrl = it.trim().trimEnd('/')
+                    prefs.edit().putString("api_base_url", apiBaseUrl).apply()
+                    page = "home"
+                }, onBack = { page = "home" })
+                else -> HomeScreen(apiBaseUrl) { page = it }
             }
         }
     }
 }
 
 @Composable
-private fun HomeScreen(onOpen: (String) -> Unit) {
+private fun HomeScreen(apiBaseUrl: String, onOpen: (String) -> Unit) {
     LazyColumn(Modifier.fillMaxSize().background(Night), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -95,7 +107,15 @@ private fun HomeScreen(onOpen: (String) -> Unit) {
                 SmallAction("تنظیمات", Icons.Default.Tune, Modifier.weight(1f)) { onOpen("settings") }
             }
         }
-        item { Text("نسخه 0.1.0  •  موتور تولید ویدیو هنوز متصل نشده است", color = Muted, fontSize = 10.sp) }
+        item {
+            val connected = apiBaseUrl.startsWith("https://")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(if (connected) Icons.Default.CloudDone else Icons.Default.CloudOff, null, tint = if (connected) Cyan else Muted, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(if (connected) "آدرس سرور ثبت شده است" else "برای شروع، سرور ابری را در تنظیمات وارد کن", color = Muted, fontSize = 11.sp)
+            }
+        }
+        item { Text("نسخه 0.2.0 • موتور LTX-2.5 با اتصال سرور فعال می‌شود", color = Muted, fontSize = 10.sp) }
     }
 }
 
@@ -123,33 +143,116 @@ private fun SmallAction(title: String, icon: androidx.compose.ui.graphics.vector
 }
 
 @Composable
-private fun FeaturePage(title: String, description: String, kicker: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onBack: () -> Unit) {
+private fun SettingsPage(currentUrl: String, onSave: (String) -> Unit, onBack: () -> Unit) {
+    var url by remember(currentUrl) { mutableStateOf(currentUrl) }
+    Column(Modifier.fillMaxSize().background(Night).padding(20.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back", tint = Color.White) }
+            Text("تنظیمات اتصال ابری", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        }
+        Spacer(Modifier.height(24.dp))
+        Text("آدرس سرور API", color = Cyan, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(value = url, onValueChange = { url = it }, modifier = Modifier.fillMaxWidth(), placeholder = { Text("https://your-service.onrender.com") }, singleLine = true)
+        Spacer(Modifier.height(10.dp))
+        Text("پس از Deploy کردن سرویس backend، آدرس عمومی آن را اینجا وارد کن. کلید LTX فقط روی سرور ذخیره می‌شود و در اپلیکیشن قرار نمی‌گیرد.", color = Muted, fontSize = 12.sp)
+        Spacer(Modifier.height(18.dp))
+        Button(onClick = { onSave(url) }, modifier = Modifier.fillMaxWidth(), enabled = url.startsWith("https://")) { Text("ذخیره آدرس سرور") }
+    }
+}
+
+@Composable
+private fun FeaturePage(type: String, title: String, description: String, kicker: String, icon: androidx.compose.ui.graphics.vector.ImageVector, apiBaseUrl: String, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var prompt by remember { mutableStateOf("") }
+    var imageUri by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("") }
+    var resultUrl by remember { mutableStateOf("") }
+    var estimatedCost by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf("") }
+
     Column(Modifier.fillMaxSize().background(Night).padding(20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back", tint = Color.White) }
             Text("ARVAN AI VIDEO STUDIO", color = Muted, fontSize = 11.sp, letterSpacing = 1.sp)
         }
-        Spacer(Modifier.height(28.dp))
-        Icon(icon, null, tint = Violet, modifier = Modifier.size(42.dp))
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(22.dp))
+        Icon(icon, null, tint = Violet, modifier = Modifier.size(38.dp))
+        Spacer(Modifier.height(12.dp))
         Text(kicker, color = Cyan, fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
-        Text(title, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
-        Spacer(Modifier.height(8.dp))
-        Text(description, color = Muted, fontSize = 14.sp)
-        Spacer(Modifier.height(24.dp))
-        var prompt by remember { mutableStateOf("") }
-        OutlinedTextField(value = prompt, onValueChange = { prompt = it }, modifier = Modifier.fillMaxWidth().height(150.dp), placeholder = { Text("ایده، سناریو یا توضیحات تصویری را اینجا بنوی…", color = Muted) }, shape = RoundedCornerShape(16.dp))
-        Spacer(Modifier.height(14.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AssistChip(onClick = {}, label = { Text("Cinematic") })
-            AssistChip(onClick = {}, label = { Text("9:16") })
-            AssistChip(onClick = {}, label = { Text("1080p target") })
+        Text(title, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+        Spacer(Modifier.height(6.dp))
+        Text(description, color = Muted, fontSize = 13.sp)
+        Spacer(Modifier.height(16.dp))
+        if (type == "image_to_video") {
+            OutlinedTextField(value = imageUri, onValueChange = { imageUri = it }, modifier = Modifier.fillMaxWidth(), placeholder = { Text("https://.../image.jpg") }, label = { Text("لینک مستقیم تصویر (HTTPS)") }, singleLine = true)
+            Spacer(Modifier.height(10.dp))
         }
-        Spacer(Modifier.height(18.dp))
-        Button(onClick = {}, modifier = Modifier.fillMaxWidth().height(52.dp), enabled = false, shape = RoundedCornerShape(15.dp)) {
-            Text("اتصال موتور تولید در مرحله بعد فعال می‌شود")
-        }
+        OutlinedTextField(value = prompt, onValueChange = { prompt = it }, modifier = Modifier.fillMaxWidth().height(135.dp), placeholder = { Text("صحنه، حرکت دوربین، نور و حس سینمایی را توصیف کن…", color = Muted) }, shape = RoundedCornerShape(16.dp))
         Spacer(Modifier.height(10.dp))
-        Text("این نسخه رابط کاربری اولیه است؛ هیچ ویدیوی ساختگی یا نتیجه تولیدنشده نمایش داده نمی‌شود.", color = Muted, fontSize = 11.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AssistChip(onClick = {}, label = { Text("LTX-2.5 Fast") })
+            AssistChip(onClick = {}, label = { Text("8 ثانیه") })
+            AssistChip(onClick = {}, label = { Text("720p عمودی") })
+        }
+        Spacer(Modifier.height(12.dp))
+        Button(
+            onClick = {
+                scope.launch {
+                    busy = true
+                    error = ""
+                    resultUrl = ""
+                    status = "در حال ارسال درخواست…"
+                    try {
+                        val created = VideoApi.create(apiBaseUrl, type, prompt.trim(), imageUri.trim())
+                        val id = created.getString("id")
+                        estimatedCost = created.optString("estimated_cost_usd")
+                        status = "در صف تولید قرار گرفت. شناسه: $id"
+                        var finished = false
+                        repeat(90) {
+                            if (!finished) {
+                                delay(5000)
+                                val current = VideoApi.status(apiBaseUrl, id, type)
+                                when (current.optString("status")) {
+                                    "completed" -> {
+                                        resultUrl = current.optString("video_url")
+                                        status = "تولید با موفقیت انجام شد."
+                                        finished = true
+                                    }
+                                    "failed" -> {
+                                        throw IllegalStateException(current.opt("error")?.toString() ?: "تولید ویدیو ناموفق بود.")
+                                    }
+                                    else -> status = "در حال تولید و پردازش…"
+                                }
+                            }
+                        }
+                        if (!finished) status = "تولید هنوز ادامه دارد؛ بعداً با شناسه $id وضعیت را بررسی کن."
+                    } catch (e: Exception) {
+                        error = e.message ?: "خطای نامشخص"
+                        status = ""
+                    } finally {
+                        busy = false
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+            enabled = !busy && apiBaseUrl.startsWith("https://") && prompt.trim().length >= 8 && (type != "image_to_video" || imageUri.startsWith("https://")),
+            shape = RoundedCornerShape(15.dp)
+        ) {
+            if (busy) CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+            else Text("تولید ویدیو با هوش مصنوعی")
+        }
+        if (apiBaseUrl.isBlank()) Text("ابتدا آدرس سرور را از تنظیمات وارد کن.", color = Color(0xFFFFC078), fontSize = 11.sp)
+        if (estimatedCost.isNotBlank()) Text("برآورد هزینه: $$estimatedCost USD (مبلغ نهایی تابع صورتحساب سرویس است)", color = Muted, fontSize = 11.sp)
+        if (status.isNotBlank()) Text(status, color = Cyan, fontSize = 12.sp)
+        if (error.isNotBlank()) Text(error, color = Color(0xFFFF8B8B), fontSize = 12.sp)
+        if (resultUrl.startsWith("https://")) {
+            Spacer(Modifier.height(10.dp))
+            Button(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(resultUrl))) }, modifier = Modifier.fillMaxWidth()) { Text("مشاهده / دانلود ویدیو") }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text("تولید واقعی فقط با سرور Deploy‌شده و کلید معتبر LTX امکان‌پذیر است. برای Image-to-Video فعلاً باید لینک HTTPS عمومی تصویر ارائه شود.", color = Muted, fontSize = 10.sp)
     }
 }
