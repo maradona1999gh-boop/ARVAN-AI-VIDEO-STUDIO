@@ -2,6 +2,7 @@ package com.arvan.aivideostudio
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -36,6 +37,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun ArvanApp() {
     var page by remember { mutableStateOf("home") }
+    BackHandler(enabled = page != "home") { page = "home" }
     MaterialTheme(colorScheme = darkColorScheme(primary = Violet, secondary = Cyan, background = Night, surface = Panel)) {
         Surface(Modifier.fillMaxSize(), color = Night) {
             when (page) {
