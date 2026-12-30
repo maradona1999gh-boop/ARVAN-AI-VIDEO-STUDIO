@@ -10,8 +10,8 @@ object VideoApi {
     private fun request(url: String, method: String, body: JSONObject? = null): JSONObject {
         val connection = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = method
-            connectTimeout = 20000
-            readTimeout = 45000
+            connectTimeout = 90000
+            readTimeout = 90000
             setRequestProperty("Accept", "application/json")
             if (body != null) {
                 doOutput = true
@@ -39,22 +39,22 @@ object VideoApi {
         type: String,
         prompt: String,
         imageUri: String,
+        model: String,
+        duration: Int,
+        resolution: String,
     ): JSONObject = withContext(Dispatchers.IO) {
         val body = JSONObject()
             .put("type", type)
             .put("prompt", prompt)
-            .put("model", "ltx-2-5-fast")
-            .put("duration", 8)
-            .put("resolution", "720x1280")
+            .put("model", model)
+            .put("duration", duration)
+            .put("resolution", resolution)
             .put("generate_audio", true)
         if (type == "image_to_video") body.put("image_uri", imageUri)
         request("${baseUrl.trimEnd('/')}/api/v1/generations", "POST", body)
     }
 
     suspend fun status(baseUrl: String, id: String, type: String): JSONObject = withContext(Dispatchers.IO) {
-        request(
-            "${baseUrl.trimEnd('/')}/api/v1/generations/$id?type=$type",
-            "GET"
-        )
+        request("${baseUrl.trimEnd('/')}/api/v1/generations/$id?type=$type", "GET")
     }
 }
