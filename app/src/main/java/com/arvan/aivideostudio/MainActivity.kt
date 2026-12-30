@@ -166,6 +166,9 @@ private fun FeaturePage(type: String, title: String, description: String, kicker
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var prompt by remember { mutableStateOf("") }
+    var usePro by remember { mutableStateOf(false) }
+    var fullHd by remember { mutableStateOf(false) }
+    var duration by remember { mutableIntStateOf(8) }
     var imageUri by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
@@ -193,10 +196,13 @@ private fun FeaturePage(type: String, title: String, description: String, kicker
         OutlinedTextField(value = prompt, onValueChange = { prompt = it }, modifier = Modifier.fillMaxWidth().height(135.dp), placeholder = { Text("صحنه، حرکت دوربین، نور و حس سینمایی را توصیف کن…", color = Muted) }, shape = RoundedCornerShape(16.dp))
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AssistChip(onClick = {}, label = { Text("LTX-2.5 Fast") })
-            AssistChip(onClick = {}, label = { Text("8 ثانیه") })
-            AssistChip(onClick = {}, label = { Text("720p عمودی") })
+            FilterChip(selected = !usePro, onClick = { usePro = false }, label = { Text("Fast") })
+            FilterChip(selected = usePro, onClick = { usePro = true }, label = { Text("Pro") })
+            FilterChip(selected = !fullHd, onClick = { fullHd = false }, label = { Text("720p") })
+            FilterChip(selected = fullHd, onClick = { fullHd = true }, label = { Text("1080p") })
         }
+        Text("مدت ویدیو: $duration ثانیه", color = Muted, fontSize = 11.sp)
+        Slider(value = duration.toFloat(), onValueChange = { duration = it.toInt().coerceIn(4, 12) }, valueRange = 4f..12f, steps = 7)
         Spacer(Modifier.height(12.dp))
         Button(
             onClick = {
@@ -206,7 +212,9 @@ private fun FeaturePage(type: String, title: String, description: String, kicker
                     resultUrl = ""
                     status = "در حال ارسال درخواست…"
                     try {
-                        val model = if (usePro) "ltx-2-5-pro" else "ltx-2-5-fast"\n                        val resolution = if (fullHd) "1080x1920" else "720x1280"\n                        val created = VideoApi.create(apiBaseUrl, type, prompt.trim(), imageUri.trim(), model, duration, resolution)
+                        val model = if (usePro) "ltx-2-5-pro" else "ltx-2-5-fast"
+                        val resolution = if (fullHd) "1080x1920" else "720x1280"
+                        val created = VideoApi.create(apiBaseUrl, type, prompt.trim(), imageUri.trim(), model, duration, resolution)
                         val id = created.getString("id")
                         estimatedCost = created.optString("estimated_cost_usd")
                         status = "در صف تولید قرار گرفت. شناسه: $id"
@@ -245,7 +253,7 @@ private fun FeaturePage(type: String, title: String, description: String, kicker
             else Text("تولید ویدیو با هوش مصنوعی")
         }
         if (apiBaseUrl.isBlank()) Text("ابتدا آدرس سرور را از تنظیمات وارد کن.", color = Color(0xFFFFC078), fontSize = 11.sp)
-        if (estimatedCost.isNotBlank()) Text("برآورد هزینه: $$estimatedCost USD (مبلغ نهایی تابع صورتحساب سرویس است)", color = Muted, fontSize = 11.sp)
+        if (estimatedCost.isNotBlank()) Text("برآورد هزینه: $estimatedCost دلار (مبلغ نهایی تابع صورتحساب سرویس است)", color = Muted, fontSize = 11.sp)
         if (status.isNotBlank()) Text(status, color = Cyan, fontSize = 12.sp)
         if (error.isNotBlank()) Text(error, color = Color(0xFFFF8B8B), fontSize = 12.sp)
         if (resultUrl.startsWith("https://")) {
