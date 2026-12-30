@@ -206,7 +206,7 @@ private fun FeaturePage(type: String, title: String, description: String, kicker
                     resultUrl = ""
                     status = "در حال ارسال درخواست…"
                     try {
-                        val created = VideoApi.create(apiBaseUrl, type, prompt.trim(), imageUri.trim())
+                        val model = if (usePro) "ltx-2-5-pro" else "ltx-2-5-fast"\n                        val resolution = if (fullHd) "1080x1920" else "720x1280"\n                        val created = VideoApi.create(apiBaseUrl, type, prompt.trim(), imageUri.trim(), model, duration, resolution)
                         val id = created.getString("id")
                         estimatedCost = created.optString("estimated_cost_usd")
                         status = "در صف تولید قرار گرفت. شناسه: $id"
@@ -238,7 +238,7 @@ private fun FeaturePage(type: String, title: String, description: String, kicker
                 }
             },
             modifier = Modifier.fillMaxWidth().height(52.dp),
-            enabled = !busy && apiBaseUrl.startsWith("https://") && prompt.trim().length >= 8 && (type != "image_to_video" || imageUri.startsWith("https://")),
+            enabled = type in setOf("text_to_video", "image_to_video") && !busy && apiBaseUrl.startsWith("https://") && prompt.trim().length >= 8 && (type != "image_to_video" || imageUri.startsWith("https://")),
             shape = RoundedCornerShape(15.dp)
         ) {
             if (busy) CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
