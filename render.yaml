@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: arvan-ai-video-studio-api
+    runtime: docker
+    plan: starter
+    rootDir: backend
+    healthCheckPath: /api/health
+    envVars:
+      - key: LTXV_API_KEY
+        sync: false
+      - key: LTX_DEFAULT_MODEL
+        value: ltx-2-5-fast
+      - key: CORS_ORIGINS
+        value: "*"
