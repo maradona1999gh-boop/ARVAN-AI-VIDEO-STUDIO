@@ -114,7 +114,7 @@ private fun HomeScreen(connected: Boolean, onOpen: (String) -> Unit) {
                 Text(if (connected) "کلید Agnes ثبت شده است" else "برای شروع، کلید API را در تنظیمات وارد کن", color = Muted, fontSize = 11.sp)
             }
         }
-        item { Text("نسخه 0.3.0 • موتور ابری Agnes Video 2.5 Flash • کیفیت 720p", color = Muted, fontSize = 10.sp) }
+        item { Text("نسخه 0.3.1 • موتور ابری Agnes Video 2.5 Flash • کیفیت 720p", color = Muted, fontSize = 10.sp) }
     }
 }
 
