@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -42,30 +43,29 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun ArvanApp() {
     val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("arvan_settings", 0) }
     var page by remember { mutableStateOf("home") }
-    var apiBaseUrl by remember { mutableStateOf(prefs.getString("api_base_url", "") ?: "") }
+    var apiKey by remember { mutableStateOf(ApiKeyStore.load(context)) }
     BackHandler(enabled = page != "home") { page = "home" }
     MaterialTheme(colorScheme = darkColorScheme(primary = Violet, secondary = Cyan, background = Night, surface = Panel)) {
         Surface(Modifier.fillMaxSize(), color = Night) {
             when (page) {
-                "text" -> FeaturePage("text_to_video", "تبدیل متن به ویدیو", "سناریو یا ایده خود را وارد کن.", "TEXT TO VIDEO", Icons.Default.Movie, apiBaseUrl) { page = "home" }
-                "image" -> FeaturePage("image_to_video", "تبدیل تصویر به ویدیو", "لینک مستقیم تصویر عمومی را وارد کن.", "IMAGE TO VIDEO", Icons.Default.Image, apiBaseUrl) { page = "home" }
-                "storyboard" -> FeaturePage("storyboard", "استوری‌بورد هوشمند", "سناریو را به سکانس‌ها و نماهای تصویری تبدیل کن. ابزار استوری‌بورد در مرحله بعد توسعه می‌یابد.", "AI STORYBOARD", Icons.Default.AutoAwesome, apiBaseUrl) { page = "home" }
-                "projects" -> FeaturePage("projects", "پروژه‌های من", "مدیریت و آرشیو پروژه‌ها در نسخه بعد اضافه می‌شود.", "PROJECT LIBRARY", Icons.Default.FolderOpen, apiBaseUrl) { page = "home" }
-                "settings" -> SettingsPage(apiBaseUrl, onSave = {
-                    apiBaseUrl = it.trim().trimEnd('/')
-                    prefs.edit().putString("api_base_url", apiBaseUrl).apply()
+                "text" -> FeaturePage("text_to_video", "تبدیل متن به ویدیو", "ایده یا سناریوی خود را به یک کلیپ سینمایی تبدیل کن.", "TEXT TO VIDEO", Icons.Default.Movie, apiKey) { page = "home" }
+                "image" -> FeaturePage("image_to_video", "تبدیل تصویر به ویدیو", "با یک تصویر شروع کن و به آن حرکت بده.", "IMAGE TO VIDEO", Icons.Default.Image, apiKey) { page = "home" }
+                "storyboard" -> FeaturePage("storyboard", "استوری‌بورد هوشمند", "ابزار استوری‌بورد در مرحله بعد توسعه می‌یابد.", "AI STORYBOARD", Icons.Default.AutoAwesome, apiKey) { page = "home" }
+                "projects" -> FeaturePage("projects", "پروژه‌های من", "مدیریت و آرشیو پروژه‌ها در نسخه بعد اضافه می‌شود.", "PROJECT LIBRARY", Icons.Default.FolderOpen, apiKey) { page = "home" }
+                "settings" -> SettingsPage(apiKey, onSave = {
+                    ApiKeyStore.save(context, it)
+                    apiKey = it.trim()
                     page = "home"
                 }, onBack = { page = "home" })
-                else -> HomeScreen(apiBaseUrl) { page = it }
+                else -> HomeScreen(apiKey.isNotBlank()) { page = it }
             }
         }
     }
 }
 
 @Composable
-private fun HomeScreen(apiBaseUrl: String, onOpen: (String) -> Unit) {
+private fun HomeScreen(connected: Boolean, onOpen: (String) -> Unit) {
     LazyColumn(Modifier.fillMaxSize().background(Night), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -108,14 +108,13 @@ private fun HomeScreen(apiBaseUrl: String, onOpen: (String) -> Unit) {
             }
         }
         item {
-            val connected = apiBaseUrl.startsWith("https://")
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(if (connected) Icons.Default.CloudDone else Icons.Default.CloudOff, null, tint = if (connected) Cyan else Muted, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(if (connected) "آدرس سرور ثبت شده است" else "برای شروع، سرور ابری را در تنظیمات وارد کن", color = Muted, fontSize = 11.sp)
+                Text(if (connected) "کلید Agnes ثبت شده است" else "برای شروع، کلید API را در تنظیمات وارد کن", color = Muted, fontSize = 11.sp)
             }
         }
-        item { Text("نسخه 0.2.0 • موتور LTX-2.5 با اتصال سرور فعال می‌شود", color = Muted, fontSize = 10.sp) }
+        item { Text("نسخه 0.3.0 • موتور ابری Agnes Video 2.5 Flash • کیفیت 720p", color = Muted, fontSize = 10.sp) }
     }
 }
 
@@ -143,37 +142,42 @@ private fun SmallAction(title: String, icon: androidx.compose.ui.graphics.vector
 }
 
 @Composable
-private fun SettingsPage(currentUrl: String, onSave: (String) -> Unit, onBack: () -> Unit) {
-    var url by remember(currentUrl) { mutableStateOf(currentUrl) }
+private fun SettingsPage(currentKey: String, onSave: (String) -> Unit, onBack: () -> Unit) {
+    var key by remember(currentKey) { mutableStateOf(currentKey) }
     Column(Modifier.fillMaxSize().background(Night).padding(20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back", tint = Color.White) }
-            Text("تنظیمات اتصال ابری", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            Text("تنظیمات اتصال Agnes AI", fontWeight = FontWeight.Bold, fontSize = 18.sp)
         }
         Spacer(Modifier.height(24.dp))
-        Text("آدرس سرور API", color = Cyan, fontWeight = FontWeight.Bold)
+        Text("کلید API", color = Cyan, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(value = url, onValueChange = { url = it }, modifier = Modifier.fillMaxWidth(), placeholder = { Text("https://your-service.onrender.com") }, singleLine = true)
+        OutlinedTextField(
+            value = key,
+            onValueChange = { key = it },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("sk-...") },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation()
+        )
         Spacer(Modifier.height(10.dp))
-        Text("پس از Deploy کردن سرویس backend، آدرس عمومی آن را اینجا وارد کن. کلید LTX فقط روی سرور ذخیره می‌شود و در اپلیکیشن قرار نمی‌گیرد.", color = Muted, fontSize = 12.sp)
+        Text("کلید روی همین دستگاه با Android Keystore رمزگذاری می‌شود. آن را در چت یا GitHub قرار نده. این اتصال مستقیم برای تست شخصی است؛ برای انتشار عمومی، کلید باید پشت یک سرور امن نگهداری شود.", color = Muted, fontSize = 12.sp)
         Spacer(Modifier.height(18.dp))
-        Button(onClick = { onSave(url) }, modifier = Modifier.fillMaxWidth(), enabled = url.startsWith("https://")) { Text("ذخیره آدرس سرور") }
+        Button(onClick = { onSave(key) }, modifier = Modifier.fillMaxWidth(), enabled = key.trim().isNotEmpty()) { Text("ذخیره کلید API") }
+        TextButton(onClick = { onSave("") }, modifier = Modifier.fillMaxWidth()) { Text("پاک کردن کلید ذخیره‌شده") }
     }
 }
 
 @Composable
-private fun FeaturePage(type: String, title: String, description: String, kicker: String, icon: androidx.compose.ui.graphics.vector.ImageVector, apiBaseUrl: String, onBack: () -> Unit) {
+private fun FeaturePage(type: String, title: String, description: String, kicker: String, icon: androidx.compose.ui.graphics.vector.ImageVector, apiKey: String, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var prompt by remember { mutableStateOf("") }
-    var usePro by remember { mutableStateOf(false) }
-    var fullHd by remember { mutableStateOf(false) }
-    var duration by remember { mutableIntStateOf(8) }
+    var duration by remember { mutableIntStateOf(5) }
     var imageUri by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     var resultUrl by remember { mutableStateOf("") }
-    var estimatedCost by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
 
     Column(Modifier.fillMaxSize().background(Night).padding(20.dp)) {
@@ -195,12 +199,7 @@ private fun FeaturePage(type: String, title: String, description: String, kicker
         }
         OutlinedTextField(value = prompt, onValueChange = { prompt = it }, modifier = Modifier.fillMaxWidth().height(135.dp), placeholder = { Text("صحنه، حرکت دوربین، نور و حس سینمایی را توصیف کن…", color = Muted) }, shape = RoundedCornerShape(16.dp))
         Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = !usePro, onClick = { usePro = false }, label = { Text("Fast") })
-            FilterChip(selected = usePro, onClick = { usePro = true }, label = { Text("Pro") })
-            FilterChip(selected = !fullHd, onClick = { fullHd = false }, label = { Text("720p") })
-            FilterChip(selected = fullHd, onClick = { fullHd = true }, label = { Text("1080p") })
-        }
+        Text("کیفیت: 720p عمودی • مدل رایگان Flash", color = Cyan, fontSize = 12.sp)
         Text("مدت ویدیو: $duration ثانیه", color = Muted, fontSize = 11.sp)
         Slider(value = duration.toFloat(), onValueChange = { duration = it.toInt().coerceIn(4, 12) }, valueRange = 4f..12f, steps = 7)
         Spacer(Modifier.height(12.dp))
@@ -210,33 +209,33 @@ private fun FeaturePage(type: String, title: String, description: String, kicker
                     busy = true
                     error = ""
                     resultUrl = ""
-                    status = "در حال ارسال درخواست…"
+                    status = "در حال ارسال درخواست به Agnes AI…"
                     try {
-                        val model = if (usePro) "ltx-2-5-pro" else "ltx-2-5-fast"
-                        val resolution = if (fullHd) "1080x1920" else "720x1280"
-                        val created = VideoApi.create(apiBaseUrl, type, prompt.trim(), imageUri.trim(), model, duration, resolution)
-                        val id = created.getString("id")
-                        estimatedCost = created.optString("estimated_cost_usd")
-                        status = "در صف تولید قرار گرفت. شناسه: $id"
+                        val created = VideoApi.create(apiKey, type, prompt.trim(), imageUri.trim(), duration)
+                        val id = created.optString("video_id").ifBlank { created.optString("id") }
+                        if (id.isBlank()) throw IllegalStateException("پاسخ سرویس شناسه ویدیو نداشت: $created")
+                        status = "درخواست ثبت شد. شناسه: $id"
                         var finished = false
                         repeat(90) {
                             if (!finished) {
                                 delay(5000)
-                                val current = VideoApi.status(apiBaseUrl, id, type)
-                                when (current.optString("status")) {
-                                    "completed" -> {
-                                        resultUrl = current.optString("video_url")
+                                val current = VideoApi.status(apiKey, id)
+                                when (current.optString("status").lowercase()) {
+                                    "completed", "succeeded", "success" -> {
+                                        resultUrl = current.optString("url").ifBlank { current.optString("video_url") }
+                                        if (resultUrl.isBlank()) throw IllegalStateException("ویدیو تکمیل شد اما لینک خروجی دریافت نشد.")
                                         status = "تولید با موفقیت انجام شد."
                                         finished = true
                                     }
-                                    "failed" -> {
-                                        throw IllegalStateException(current.opt("error")?.toString() ?: "تولید ویدیو ناموفق بود.")
+                                    "failed", "error" -> throw IllegalStateException(current.opt("error")?.toString() ?: "تولید ویدیو ناموفق بود.")
+                                    else -> {
+                                        val progress = current.optInt("progress", -1)
+                                        status = if (progress >= 0) "در حال تولید و پردازش… $progress%" else "در حال تولید و پردازش…"
                                     }
-                                    else -> status = "در حال تولید و پردازش…"
                                 }
                             }
                         }
-                        if (!finished) status = "تولید هنوز ادامه دارد؛ بعداً با شناسه $id وضعیت را بررسی کن."
+                        if (!finished) status = "تولید هنوز ادامه دارد؛ شناسه ویدیو: $id"
                     } catch (e: Exception) {
                         error = e.message ?: "خطای نامشخص"
                         status = ""
@@ -246,14 +245,13 @@ private fun FeaturePage(type: String, title: String, description: String, kicker
                 }
             },
             modifier = Modifier.fillMaxWidth().height(52.dp),
-            enabled = type in setOf("text_to_video", "image_to_video") && !busy && apiBaseUrl.startsWith("https://") && prompt.trim().length >= 8 && (type != "image_to_video" || imageUri.startsWith("https://")),
+            enabled = type in setOf("text_to_video", "image_to_video") && !busy && apiKey.isNotBlank() && prompt.trim().length >= 8 && (type != "image_to_video" || imageUri.startsWith("https://")),
             shape = RoundedCornerShape(15.dp)
         ) {
             if (busy) CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
             else Text("تولید ویدیو با هوش مصنوعی")
         }
-        if (apiBaseUrl.isBlank()) Text("ابتدا آدرس سرور را از تنظیمات وارد کن.", color = Color(0xFFFFC078), fontSize = 11.sp)
-        if (estimatedCost.isNotBlank()) Text("برآورد هزینه: $estimatedCost دلار (مبلغ نهایی تابع صورتحساب سرویس است)", color = Muted, fontSize = 11.sp)
+        if (apiKey.isBlank()) Text("ابتدا کلید Agnes API را از تنظیمات وارد کن.", color = Color(0xFFFFC078), fontSize = 11.sp)
         if (status.isNotBlank()) Text(status, color = Cyan, fontSize = 12.sp)
         if (error.isNotBlank()) Text(error, color = Color(0xFFFF8B8B), fontSize = 12.sp)
         if (resultUrl.startsWith("https://")) {
@@ -261,6 +259,6 @@ private fun FeaturePage(type: String, title: String, description: String, kicker
             Button(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(resultUrl))) }, modifier = Modifier.fillMaxWidth()) { Text("مشاهده / دانلود ویدیو") }
         }
         Spacer(Modifier.height(8.dp))
-        Text("تولید واقعی فقط با سرور Deploy‌شده و کلید معتبر LTX امکان‌پذیر است. برای Image-to-Video فعلاً باید لینک HTTPS عمومی تصویر ارائه شود.", color = Muted, fontSize = 10.sp)
+        Text("سهمیه رایگان، محدودیت درخواست و شرایط پروموشن تابع حساب Agnes هستند و ممکن است تغییر کنند. این اتصال مستقیم برای تست شخصی است.", color = Muted, fontSize = 10.sp)
     }
 }
