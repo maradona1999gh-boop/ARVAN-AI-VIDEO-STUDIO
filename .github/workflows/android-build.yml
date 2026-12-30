@@ -21,7 +21,7 @@ jobs:
         run: pip install -r backend/requirements.txt
       - name: Run backend tests
         working-directory: backend
-        run: pytest -q
+        run: PYTHONPATH=. pytest -q
   android-build:
     runs-on: ubuntu-latest
     steps:
